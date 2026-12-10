@@ -1,0 +1,130 @@
+import type { Mark } from '@faultline/core';
+import assert from 'node:assert/strict';
+import * as vscode from 'vscode';
+
+interface Api {
+  marks(): Mark[];
+  flush(): Promise<void>;
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function waitFor(check: () => boolean, ms = 3000): Promise<void> {
+  const until = Date.now() + ms;
+  while (!check()) {
+    if (Date.now() > until) throw new Error('timed out waiting for condition');
+    await sleep(50);
+  }
+}
+
+function folder(): vscode.Uri {
+  const f = vscode.workspace.workspaceFolders?.[0];
+  assert.ok(f, 'workspace folder');
+  return f.uri;
+}
+
+const fileUri = () => vscode.Uri.joinPath(folder(), 'src', 'charge.ts');
+const storeUri = () => vscode.Uri.joinPath(folder(), '.vscode', 'faultline.json');
+
+async function exists(uri: vscode.Uri): Promise<boolean> {
+  try {
+    await vscode.workspace.fs.stat(uri);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+let api: Api;
+let editor: vscode.TextEditor;
+const only = () => {
+  const marks = api.marks();
+  assert.equal(marks.length, 1);
+  return marks[0]!;
+};
+
+export const tests: [string, () => Promise<void>][] = [
+  [
+    'activates without creating a marks file',
+    async () => {
+      const ext = vscode.extensions.getExtension<Api>('jaimemg03.faultline');
+      assert.ok(ext);
+      api = await ext.activate();
+      editor = await vscode.window.showTextDocument(fileUri());
+      await api.flush();
+      assert.equal(await exists(storeUri()), false);
+    },
+  ],
+  [
+    'marks the current line without indentation and persists it',
+    async () => {
+      editor.selection = new vscode.Selection(1, 0, 1, 0);
+      await vscode.commands.executeCommand('faultline.markDanger');
+      const mark = only();
+      assert.equal(mark.text, 'if (amount > limit) {');
+      assert.equal(mark.file, 'src/charge.ts');
+      assert.deepEqual(mark.span.start, { line: 1, character: 2 });
+      await api.flush();
+      const saved = JSON.parse(
+        new TextDecoder().decode(await vscode.workspace.fs.readFile(storeUri())),
+      );
+      assert.equal(saved.version, 1);
+      assert.equal(saved.marks[0].level, 'danger');
+    },
+  ],
+  [
+    'follows an insertion before the mark',
+    async () => {
+      await editor.edit((b) => b.insert(new vscode.Position(0, 0), '// header\n'));
+      const mark = only();
+      assert.equal(mark.span.start.line, 2);
+      assert.equal(mark.stale, false);
+    },
+  ],
+  [
+    'goes stale when the marked text is edited, and confirm clears it',
+    async () => {
+      await editor.edit((b) => b.insert(new vscode.Position(2, 6), ' 2 *'));
+      assert.equal(only().stale, true);
+      await vscode.commands.executeCommand('faultline.confirmById', only().id);
+      assert.equal(only().stale, false);
+      assert.equal(only().text, 'if ( 2 *amount > limit) {');
+    },
+  ],
+  [
+    'relocates when the file changes on disk',
+    async () => {
+      await editor.document.save();
+      const original = editor.document.getText();
+      await vscode.workspace.fs.writeFile(
+        fileUri(),
+        new TextEncoder().encode('// a\n// b\n' + original),
+      );
+      await waitFor(() => editor.document.getText().startsWith('// a'));
+      await waitFor(() => only().span.start.line === 4);
+      assert.equal(only().stale, false);
+    },
+  ],
+  [
+    'marks the same line again and removes the old mark by id',
+    async () => {
+      const id = only().id;
+      editor.selection = new vscode.Selection(4, 4, 4, 4);
+      await vscode.commands.executeCommand('faultline.markVerified');
+      assert.equal(api.marks().length, 2);
+      await vscode.commands.executeCommand('faultline.removeById', id);
+      assert.equal(only().level, 'verified');
+    },
+  ],
+  [
+    'exports Markdown',
+    async () => {
+      await vscode.commands.executeCommand('faultline.exportMarkdown');
+      const doc = vscode.window.activeTextEditor?.document;
+      assert.ok(doc);
+      assert.equal(doc.languageId, 'markdown');
+      assert.match(doc.getText(), /## Verified \(1\)/);
+      assert.match(doc.getText(), /src\/charge\.ts:5/);
+    },
+  ],
+];

@@ -1,0 +1,28 @@
+{
+  "name": "faultline-monorepo",
+  "private": true,
+  "license": "MIT",
+  "workspaces": [
+    "packages/core",
+    "packages/vscode"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "npm run build -w @faultline/core && npm run build -w faultline",
+    "test": "npm test -w @faultline/core",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "@types/node": "^20.19.0",
+    "eslint": "^9.39.0",
+    "prettier": "^3.6.0",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.46.0"
+  }
+}

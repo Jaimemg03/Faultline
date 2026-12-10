@@ -1,0 +1,17 @@
+{
+  "name": "@faultline/core",
+  "version": "0.1.0",
+  "description": "Editor-agnostic anchoring engine and data format for Faultline marks.",
+  "license": "MIT",
+  "private": true,
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.test.json --noEmit",
+    "test": "tsc -p tsconfig.test.json && node --test .test-out/test/*.test.js"
+  }
+}

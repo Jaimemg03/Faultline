@@ -1,0 +1,27 @@
+# Node
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+*.tsbuildinfo
+.npm/
+.eslintcache
+
+# Build output
+dist/
+out/
+.test-out/
+*.vsix
+coverage/
+
+# VS Code test runner
+.vscode-test/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Env
+.env
+.env.*

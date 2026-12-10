@@ -1,0 +1,61 @@
+# Faultline
+
+Underline code ranges by severity while you debug. Marks never touch your source files, they follow your edits, and they tell you when the marked code changed.
+
+| Level      | Colour    | Meaning                              |
+| ---------- | --------- | ------------------------------------ |
+| `danger`   | 🔴 red    | The bug is (or may be) here          |
+| `suspect`  | 🟠 orange | Looks wrong, needs a closer look     |
+| `note`     | 🔵 blue   | Context or explanation               |
+| `verified` | 🟢 green  | Reviewed and correct                 |
+| _changed_  | ⚪ grey   | The marked code changed since marked |
+
+## Features (v0.1, VS Code)
+
+- Mark the selection (or the current line, without indentation) with `Ctrl+Alt+M 1–4` (`Cmd+Alt+M` on Mac). One mark per cursor.
+- Optional note per mark (**Faultline: Mark with Note…**).
+- Configurable underline (`wavy`, `solid`, `dashed`, `dotted`, `double`), optional background, gutter dot and overview ruler.
+- Hover with level, note, date and **Remove** / **Still valid** actions.
+- Live anchoring: marks move, grow and shrink as you edit. Editing the marked text turns the mark grey (**⟲ changed**) until you confirm it.
+- Files changed outside the editor (git pull, branch switch) are re-anchored by text when opened.
+- **Faultline** panel in the Run & Debug view, grouped by level.
+- Next / previous mark (`Ctrl+Alt+M ↓ / ↑`), clear file or all, hide/show, export to Markdown, optional Problems panel.
+
+Marks are stored in `.vscode/faultline.json` in each workspace folder (configurable with `faultline.storageFile`). Commit it to share marks with your team, or add it to `.gitignore` to keep them personal. No telemetry, no network calls.
+
+## Repository layout
+
+```
+packages/core     Editor-agnostic anchoring engine, file format and Markdown export (pure TypeScript)
+packages/vscode   VS Code extension
+packages/lsp      Language server for Zed (planned, v0.3)
+packages/zed      Zed extension (planned, v0.3)
+docs/SPEC.md      Project specification
+```
+
+## Development
+
+Requires Node.js 20 or later.
+
+```sh
+npm install
+npm run build        # core + extension bundle
+npm test             # core unit tests (node:test)
+npm run lint
+npm run test:integration -w faultline   # VS Code integration tests (downloads VS Code)
+```
+
+Press **F5** in VS Code to launch an Extension Development Host.
+
+## Roadmap
+
+| Version | Scope                                             |
+| ------- | ------------------------------------------------- |
+| 0.1     | MVP in VS Code                                    |
+| 0.2     | Debugger integration, file watcher, panel filters |
+| 0.3     | `faultline-lsp` and Zed extension                 |
+| 1.0     | Marketplace, Open VSX and Zed registry            |
+
+## License
+
+[MIT](LICENSE)

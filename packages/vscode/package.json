@@ -1,0 +1,381 @@
+{
+  "name": "faultline",
+  "displayName": "Faultline",
+  "description": "Underline code ranges by debugging severity. Marks persist, follow your edits and flag when the marked code changes.",
+  "version": "0.1.0",
+  "publisher": "jaimemg03",
+  "license": "MIT",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Jaimemg03/Faultline"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Debuggers",
+    "Other"
+  ],
+  "keywords": [
+    "debug",
+    "highlight",
+    "marker",
+    "annotation",
+    "bookmark"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json --noEmit",
+    "test:integration": "npm run build && tsc -p tsconfig.test.json && node out/test/runTest.js",
+    "package": "vsce package --no-dependencies"
+  },
+  "devDependencies": {
+    "@faultline/core": "0.1.0",
+    "@types/vscode": "~1.90.0",
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^3.6.0",
+    "esbuild": "^0.25.0"
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "faultline.markDanger",
+        "title": "Mark as Danger",
+        "category": "Faultline"
+      },
+      {
+        "command": "faultline.markSuspect",
+        "title": "Mark as Suspect",
+        "category": "Faultline"
+      },
+      {
+        "command": "faultline.markNote",
+        "title": "Mark as Note",
+        "category": "Faultline"
+      },
+      {
+        "command": "faultline.markVerified",
+        "title": "Mark as Verified",
+        "category": "Faultline"
+      },
+      {
+        "command": "faultline.markWithNote",
+        "title": "Mark with Note…",
+        "category": "Faultline"
+      },
+      {
+        "command": "faultline.remove",
+        "title": "Remove Mark",
+        "category": "Faultline",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "faultline.changeLevel",
+        "title": "Change Level…",
+        "category": "Faultline",
+        "icon": "$(symbol-color)"
+      },
+      {
+        "command": "faultline.editNote",
+        "title": "Edit Note…",
+        "category": "Faultline",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "faultline.confirm",
+        "title": "Confirm Mark (still valid)",
+        "category": "Faultline",
+        "icon": "$(check)"
+      },
+      {
+        "command": "faultline.next",
+        "title": "Next Mark",
+        "category": "Faultline",
+        "icon": "$(arrow-down)"
+      },
+      {
+        "command": "faultline.previous",
+        "title": "Previous Mark",
+        "category": "Faultline",
+        "icon": "$(arrow-up)"
+      },
+      {
+        "command": "faultline.clearFile",
+        "title": "Clear Marks in File",
+        "category": "Faultline"
+      },
+      {
+        "command": "faultline.clearAll",
+        "title": "Clear All Marks",
+        "category": "Faultline",
+        "icon": "$(clear-all)"
+      },
+      {
+        "command": "faultline.toggleVisibility",
+        "title": "Toggle Visibility",
+        "category": "Faultline",
+        "icon": "$(eye)"
+      },
+      {
+        "command": "faultline.exportMarkdown",
+        "title": "Export to Markdown",
+        "category": "Faultline",
+        "icon": "$(markdown)"
+      },
+      {
+        "command": "faultline.reveal",
+        "title": "Reveal Mark",
+        "category": "Faultline"
+      },
+      {
+        "command": "faultline.removeById",
+        "title": "Remove Mark",
+        "category": "Faultline",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "faultline.confirmById",
+        "title": "Confirm Mark (still valid)",
+        "category": "Faultline",
+        "icon": "$(check)"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "faultline.markDanger",
+        "key": "ctrl+alt+m 1",
+        "mac": "cmd+alt+m 1",
+        "when": "editorTextFocus"
+      },
+      {
+        "command": "faultline.markSuspect",
+        "key": "ctrl+alt+m 2",
+        "mac": "cmd+alt+m 2",
+        "when": "editorTextFocus"
+      },
+      {
+        "command": "faultline.markNote",
+        "key": "ctrl+alt+m 3",
+        "mac": "cmd+alt+m 3",
+        "when": "editorTextFocus"
+      },
+      {
+        "command": "faultline.markVerified",
+        "key": "ctrl+alt+m 4",
+        "mac": "cmd+alt+m 4",
+        "when": "editorTextFocus"
+      },
+      {
+        "command": "faultline.remove",
+        "key": "ctrl+alt+m 0",
+        "mac": "cmd+alt+m 0",
+        "when": "editorTextFocus"
+      },
+      {
+        "command": "faultline.next",
+        "key": "ctrl+alt+m down",
+        "mac": "cmd+alt+m down",
+        "when": "editorTextFocus"
+      },
+      {
+        "command": "faultline.previous",
+        "key": "ctrl+alt+m up",
+        "mac": "cmd+alt+m up",
+        "when": "editorTextFocus"
+      }
+    ],
+    "submenus": [
+      {
+        "id": "faultline.editorContext",
+        "label": "Faultline"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "submenu": "faultline.editorContext",
+          "group": "navigation@90"
+        }
+      ],
+      "faultline.editorContext": [
+        {
+          "command": "faultline.markDanger",
+          "group": "1_mark@1"
+        },
+        {
+          "command": "faultline.markSuspect",
+          "group": "1_mark@2"
+        },
+        {
+          "command": "faultline.markNote",
+          "group": "1_mark@3"
+        },
+        {
+          "command": "faultline.markVerified",
+          "group": "1_mark@4"
+        },
+        {
+          "command": "faultline.markWithNote",
+          "group": "1_mark@5"
+        },
+        {
+          "command": "faultline.remove",
+          "group": "2_edit@1"
+        },
+        {
+          "command": "faultline.changeLevel",
+          "group": "2_edit@2"
+        },
+        {
+          "command": "faultline.editNote",
+          "group": "2_edit@3"
+        },
+        {
+          "command": "faultline.confirm",
+          "group": "2_edit@4"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "faultline.reveal",
+          "when": "false"
+        },
+        {
+          "command": "faultline.removeById",
+          "when": "false"
+        },
+        {
+          "command": "faultline.confirmById",
+          "when": "false"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "faultline.toggleVisibility",
+          "when": "view == faultline.marks",
+          "group": "navigation@1"
+        },
+        {
+          "command": "faultline.exportMarkdown",
+          "when": "view == faultline.marks",
+          "group": "navigation@2"
+        },
+        {
+          "command": "faultline.clearAll",
+          "when": "view == faultline.marks",
+          "group": "navigation@3"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "faultline.confirmById",
+          "when": "view == faultline.marks && viewItem == faultline.mark.stale",
+          "group": "inline@1"
+        },
+        {
+          "command": "faultline.editNote",
+          "when": "view == faultline.marks && viewItem =~ /^faultline\\.mark/",
+          "group": "inline@2"
+        },
+        {
+          "command": "faultline.changeLevel",
+          "when": "view == faultline.marks && viewItem =~ /^faultline\\.mark/",
+          "group": "inline@3"
+        },
+        {
+          "command": "faultline.removeById",
+          "when": "view == faultline.marks && viewItem =~ /^faultline\\.mark/",
+          "group": "inline@4"
+        }
+      ]
+    },
+    "views": {
+      "debug": [
+        {
+          "id": "faultline.marks",
+          "name": "Faultline",
+          "icon": "media/faultline.svg",
+          "contextualTitle": "Faultline"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "faultline.marks",
+        "contents": "No marks yet.\nSelect code and press Ctrl+Alt+M 1–4 (Cmd+Alt+M on Mac), or use the editor context menu."
+      }
+    ],
+    "configuration": {
+      "title": "Faultline",
+      "properties": {
+        "faultline.colors.danger": {
+          "type": "string",
+          "default": "#E5484D",
+          "format": "color-hex",
+          "description": "Colour for Danger marks."
+        },
+        "faultline.colors.suspect": {
+          "type": "string",
+          "default": "#F5A524",
+          "format": "color-hex",
+          "description": "Colour for Suspect marks."
+        },
+        "faultline.colors.note": {
+          "type": "string",
+          "default": "#3B82F6",
+          "format": "color-hex",
+          "description": "Colour for Note marks."
+        },
+        "faultline.colors.verified": {
+          "type": "string",
+          "default": "#30A46C",
+          "format": "color-hex",
+          "description": "Colour for Verified marks."
+        },
+        "faultline.underlineStyle": {
+          "type": "string",
+          "enum": [
+            "wavy",
+            "solid",
+            "dashed",
+            "dotted",
+            "double"
+          ],
+          "default": "wavy",
+          "description": "Underline style for marks."
+        },
+        "faultline.highlightBackground": {
+          "type": "boolean",
+          "default": false,
+          "description": "Add a faint background tint to marked ranges."
+        },
+        "faultline.showGutterIcons": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show a coloured dot in the gutter."
+        },
+        "faultline.showInProblems": {
+          "type": "boolean",
+          "default": false,
+          "description": "Publish marks as diagnostics in the Problems panel."
+        },
+        "faultline.markStaleOnEdit": {
+          "type": "boolean",
+          "default": true,
+          "description": "Mark as changed (stale) when the marked text is edited."
+        },
+        "faultline.storageFile": {
+          "type": "string",
+          "default": ".vscode/faultline.json",
+          "description": "Path of the marks file, relative to each workspace folder."
+        }
+      }
+    }
+  }
+}
