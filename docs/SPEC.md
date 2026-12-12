@@ -49,8 +49,8 @@ Al depurar, el desarrollador va identificando zonas: "esto rompe", "esto huele m
 - **Marcar** la selección (o la línea actual si no hay selección, sin el sangrado) con uno de los 4 niveles.
 - **Multicursor**: una marca por cada selección.
 - **Nota opcional** en cada marca ("Mark with Note…": elegir nivel y escribir nota).
+- **Estilo de marca** configurable (`faultline.markStyle`): solo **punto de color en el margen** (gutter, por defecto), solo **subrayado** o **ambos**. La regla de vista general (overview ruler) siempre muestra la marca.
 - **Subrayado** configurable (`wavy`, `solid`, `dashed`, `dotted`, `double`) y fondo tenue opcional.
-- **Punto de color en el margen** (gutter) y en la regla de vista general (overview ruler).
 - **Hover** con nivel, nota, fecha y botones *Remove* / *Still valid*.
 - **Persistencia** hasta que el usuario borre la marca (ver §5).
 - **Anclaje en vivo**: la marca se desplaza, crece o encoge al editar (ver §6).
@@ -99,20 +99,22 @@ Al depurar, el desarrollador va identificando zonas: "esto rompe", "esto huele m
 
 | ID | Título | Atajo (Win/Linux · Mac) |
 |---|---|---|
-| `faultline.markDanger` | Mark as Danger | `Ctrl+Alt+M 1` · `Cmd+Alt+M 1` |
-| `faultline.markSuspect` | Mark as Suspect | `Ctrl+Alt+M 2` · `Cmd+Alt+M 2` |
-| `faultline.markNote` | Mark as Note | `Ctrl+Alt+M 3` · `Cmd+Alt+M 3` |
-| `faultline.markVerified` | Mark as Verified | `Ctrl+Alt+M 4` · `Cmd+Alt+M 4` |
+| `faultline.markDanger` | Mark as Danger | `Ctrl+Shift+M 1` · `Cmd+Shift+M 1` |
+| `faultline.markSuspect` | Mark as Suspect | `Ctrl+Shift+M 2` · `Cmd+Shift+M 2` |
+| `faultline.markNote` | Mark as Note | `Ctrl+Shift+M 3` · `Cmd+Shift+M 3` |
+| `faultline.markVerified` | Mark as Verified | `Ctrl+Shift+M 4` · `Cmd+Shift+M 4` |
 | `faultline.markWithNote` | Mark with Note… | — |
-| `faultline.remove` | Remove Mark | `Ctrl+Alt+M 0` |
+| `faultline.remove` | Remove Mark | `Ctrl+Shift+M 0` |
 | `faultline.changeLevel` | Change Level… | — |
 | `faultline.editNote` | Edit Note… | — |
 | `faultline.confirm` | Confirm Mark (still valid) | — |
-| `faultline.next` / `faultline.previous` | Next / Previous Mark | `Ctrl+Alt+M ↓ / ↑` |
+| `faultline.next` / `faultline.previous` | Next / Previous Mark | `Ctrl+Shift+M ↓ / ↑` |
 | `faultline.clearFile` / `faultline.clearAll` | Clear marks | — |
 | `faultline.toggleVisibility` | Toggle Visibility | — |
 | `faultline.exportMarkdown` | Export to Markdown | — |
 | `faultline.reveal`, `faultline.removeById`, `faultline.confirmById` | Internos (hover y panel), ocultos en la paleta | — |
+
+Todos los atajos son *chords* con prefijo `Ctrl+Shift+M` (`Cmd+Shift+M` en Mac), activos solo con el foco en el editor (`editorTextFocus`). Se eligió en lugar de `Ctrl+Alt+M` porque en teclados con AltGr (p. ej. español) `Ctrl+Alt` equivale a AltGr y el atajo no llega. Contrapartida: `Ctrl+Shift+M` es el atajo por defecto del panel *Problems* de VS Code; con el foco en el editor queda tapado por el prefijo (Problems sigue en el menú *View* o se puede reasignar).
 
 Menú contextual del editor: submenú **Faultline** con marcar ×4, marcar con nota, quitar, cambiar nivel, editar nota y confirmar.
 
@@ -123,7 +125,7 @@ Menú contextual del editor: submenú **Faultline** con marcar ×4, marcar con n
 | `colors.danger` / `suspect` / `note` / `verified` | string (hex) | ver §2 |
 | `underlineStyle` | `wavy \| solid \| dashed \| dotted \| double` | `wavy` |
 | `highlightBackground` | boolean | `false` |
-| `showGutterIcons` | boolean | `true` |
+| `markStyle` | `gutter \| underline \| both` | `gutter` |
 | `showInProblems` | boolean | `false` |
 | `markStaleOnEdit` | boolean | `true` |
 | `storageFile` | string | `.vscode/faultline.json` |
@@ -199,7 +201,7 @@ faultline/
 │  │  ├─ src/extension.ts     # activate(): conecta todo
 │  │  ├─ src/store.ts         # MarkStore: memoria + persistencia + eventos
 │  │  ├─ src/tracker.ts       # anclaje en vivo y reubicación al abrir
-│  │  ├─ src/decorations.ts   # subrayados, gutter, ruler, hover, diagnostics
+│  │  ├─ src/decorations.ts   # gutter, subrayados, ruler, hover, diagnostics
 │  │  ├─ src/tree.ts          # panel lateral
 │  │  ├─ src/commands.ts
 │  │  └─ package.json         # contribuciones: comandos, menús, vistas, ajustes

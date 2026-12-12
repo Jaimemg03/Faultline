@@ -149,44 +149,44 @@
     "keybindings": [
       {
         "command": "faultline.markDanger",
-        "key": "ctrl+alt+m 1",
-        "mac": "cmd+alt+m 1",
+        "key": "ctrl+shift+m 1",
+        "mac": "cmd+shift+m 1",
         "when": "editorTextFocus"
       },
       {
         "command": "faultline.markSuspect",
-        "key": "ctrl+alt+m 2",
-        "mac": "cmd+alt+m 2",
+        "key": "ctrl+shift+m 2",
+        "mac": "cmd+shift+m 2",
         "when": "editorTextFocus"
       },
       {
         "command": "faultline.markNote",
-        "key": "ctrl+alt+m 3",
-        "mac": "cmd+alt+m 3",
+        "key": "ctrl+shift+m 3",
+        "mac": "cmd+shift+m 3",
         "when": "editorTextFocus"
       },
       {
         "command": "faultline.markVerified",
-        "key": "ctrl+alt+m 4",
-        "mac": "cmd+alt+m 4",
+        "key": "ctrl+shift+m 4",
+        "mac": "cmd+shift+m 4",
         "when": "editorTextFocus"
       },
       {
         "command": "faultline.remove",
-        "key": "ctrl+alt+m 0",
-        "mac": "cmd+alt+m 0",
+        "key": "ctrl+shift+m 0",
+        "mac": "cmd+shift+m 0",
         "when": "editorTextFocus"
       },
       {
         "command": "faultline.next",
-        "key": "ctrl+alt+m down",
-        "mac": "cmd+alt+m down",
+        "key": "ctrl+shift+m down",
+        "mac": "cmd+shift+m down",
         "when": "editorTextFocus"
       },
       {
         "command": "faultline.previous",
-        "key": "ctrl+alt+m up",
-        "mac": "cmd+alt+m up",
+        "key": "ctrl+shift+m up",
+        "mac": "cmd+shift+m up",
         "when": "editorTextFocus"
       }
     ],
@@ -308,7 +308,7 @@
     "viewsWelcome": [
       {
         "view": "faultline.marks",
-        "contents": "No marks yet.\nSelect code and press Ctrl+Alt+M 1–4 (Cmd+Alt+M on Mac), or use the editor context menu."
+        "contents": "No marks yet.\nSelect code and press Ctrl+Shift+M 1–4 (Cmd+Shift+M on Mac), or use the editor context menu."
       }
     ],
     "configuration": {
@@ -348,17 +348,27 @@
             "double"
           ],
           "default": "wavy",
-          "description": "Underline style for marks."
+          "description": "Underline style for marks (when faultline.markStyle is underline or both)."
         },
         "faultline.highlightBackground": {
           "type": "boolean",
           "default": false,
           "description": "Add a faint background tint to marked ranges."
         },
-        "faultline.showGutterIcons": {
-          "type": "boolean",
-          "default": true,
-          "description": "Show a coloured dot in the gutter."
+        "faultline.markStyle": {
+          "type": "string",
+          "enum": [
+            "gutter",
+            "underline",
+            "both"
+          ],
+          "enumDescriptions": [
+            "Only a coloured dot in the gutter.",
+            "Only an underline on the marked range.",
+            "Gutter dot and underline."
+          ],
+          "default": "gutter",
+          "description": "How marks are drawn in the editor. The overview ruler mark is always shown."
         },
         "faultline.showInProblems": {
           "type": "boolean",

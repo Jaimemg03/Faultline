@@ -117,7 +117,7 @@ export class Commands {
   private async pickLevel(placeHolder: string, current?: Level): Promise<Level | undefined> {
     const items = LEVELS.map((level, i) => ({
       label: LEVEL_LABELS[level],
-      description: `${level === current ? '(current) ' : ''}Ctrl+Alt+M ${i + 1}`,
+      description: `${level === current ? '(current) ' : ''}Ctrl+Shift+M ${i + 1}`,
       level,
     }));
     const picked = await vscode.window.showQuickPick(items, { placeHolder });

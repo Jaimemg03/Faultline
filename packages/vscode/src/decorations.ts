@@ -36,6 +36,20 @@ export function toRange(mark: Mark): vscode.Range {
   return new vscode.Range(start.line, start.character, end.line, end.character);
 }
 
+export type MarkStyle = 'gutter' | 'underline' | 'both';
+
+/** Which parts to draw for a `faultline.markStyle` value; unknown values fall back to the default, `gutter`. */
+export function markStyleParts(value: string | undefined): { gutter: boolean; underline: boolean } {
+  switch (value) {
+    case 'underline':
+      return { gutter: false, underline: true };
+    case 'both':
+      return { gutter: true, underline: true };
+    default:
+      return { gutter: true, underline: false };
+  }
+}
+
 /** Generates coloured dot icons in global storage, with the colour in the file name to bust VS Code's cache. */
 export class IconCache {
   private readonly written = new Set<string>();
@@ -105,7 +119,7 @@ export class Decorator implements vscode.Disposable {
     const config = vscode.workspace.getConfiguration('faultline');
     const underline = config.get<string>('underlineStyle', 'wavy');
     const background = config.get<boolean>('highlightBackground', false);
-    const gutter = config.get<boolean>('showGutterIcons', true);
+    const { gutter, underline: underlined } = markStyleParts(config.get<string>('markStyle'));
 
     const next = new Map<Style, vscode.TextEditorDecorationType>();
     for (const style of STYLES) {
@@ -114,7 +128,9 @@ export class Decorator implements vscode.Disposable {
       next.set(
         style,
         vscode.window.createTextEditorDecorationType({
-          textDecoration: `underline ${line} ${color} 2px; text-underline-offset: 3px`,
+          textDecoration: underlined
+            ? `underline ${line} ${color} 2px; text-underline-offset: 3px`
+            : undefined,
           backgroundColor: background && color.length === 7 ? `${color}1f` : undefined,
           gutterIconPath: gutter ? await this.icons.ensure(color) : undefined,
           gutterIconSize: 'contain',
