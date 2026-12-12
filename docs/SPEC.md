@@ -71,6 +71,15 @@ Al depurar, el desarrollador va identificando zonas: "esto rompe", "esto huele m
 - Vigilar el fichero de marcas (FileSystemWatcher) para recargar cambios hechos por git o por otro editor.
 - Filtros en el panel: por nivel, por fichero, solo *stale*.
 
+Decisiones de implementación:
+
+- Excepción: aviso no modal con **Mark as Danger** (nota = mensaje de la excepción) o **Mark with Note…**. Ajuste `faultline.debug.offerDangerOnException`.
+- *Verified* (decidido por Jaime, 2026-12-12): las dos vías. Comando manual `faultline.markStoppedLineVerified` en pausa, y al terminar una sesión **sin excepciones** aviso con QuickPick (multi-selección) de las líneas donde se paró que aún no son *verified*. Ajuste `faultline.debug.offerVerifiedOnSessionEnd` y botón **Don't Ask Again**.
+- Las paradas se leen con un `DebugAdapterTracker` (eventos `stopped` y respuestas `stackTrace`); funciona con cualquier depurador.
+- Breakpoint ↔ marca: `faultline.toggleBreakpoint` pone o quita un breakpoint en la primera línea de la marca; `faultline.markBreakpoints` crea marcas desde los breakpoints de líneas sin marca; `faultline.markLine` en el menú del número de línea.
+- Watcher: un `FileSystemWatcher` por carpeta; se ignoran las escrituras propias comparando con el último contenido escrito; el fichero en disco gana a cambios no guardados; tras recargar se reubican los documentos abiertos.
+- Filtros: `MarkFilter` y `filterMarks` en `core`; se guardan en `workspaceState`; el filtro activo se muestra como descripción del panel.
+
 ### 3.3 v0.3 — Servidor LSP y Zed
 
 - Sacar el núcleo a un servidor LSP (`faultline-lsp`) que publica las marcas como **diagnostics**; VS Code y Zed ya los muestran subrayados por severidad.
@@ -112,7 +121,11 @@ Al depurar, el desarrollador va identificando zonas: "esto rompe", "esto huele m
 | `faultline.clearFile` / `faultline.clearAll` | Clear marks | — |
 | `faultline.toggleVisibility` | Toggle Visibility | — |
 | `faultline.exportMarkdown` | Export to Markdown | — |
-| `faultline.reveal`, `faultline.removeById`, `faultline.confirmById` | Internos (hover y panel), ocultos en la paleta | — |
+| `faultline.toggleBreakpoint` | Toggle Breakpoint at Mark | — |
+| `faultline.markBreakpoints` | Mark Breakpoints… | — |
+| `faultline.markStoppedLineVerified` | Mark Stopped Line as Verified (solo en pausa) | — |
+| `faultline.filterByLevel` / `filterByFile` / `showOnlyChanged` / `clearFilter` | Filtros del panel | — |
+| `faultline.reveal`, `faultline.removeById`, `faultline.confirmById`, `faultline.markLine` | Internos (hover, panel y menú del número de línea), ocultos en la paleta | — |
 
 Todos los atajos son *chords* con prefijo `Ctrl+Shift+M` (`Cmd+Shift+M` en Mac), activos solo con el foco en el editor (`editorTextFocus`). Se eligió en lugar de `Ctrl+Alt+M` porque en teclados con AltGr (p. ej. español) `Ctrl+Alt` equivale a AltGr y el atajo no llega. Contrapartida: `Ctrl+Shift+M` es el atajo por defecto del panel *Problems* de VS Code; con el foco en el editor queda tapado por el prefijo (Problems sigue en el menú *View* o se puede reasignar).
 
@@ -127,6 +140,8 @@ Menú contextual del editor: submenú **Faultline** con marcar ×4, marcar con n
 | `highlightBackground` | boolean | `false` |
 | `markStyle` | `gutter \| underline \| both` | `gutter` |
 | `showInProblems` | boolean | `false` |
+| `debug.offerDangerOnException` | boolean | `true` |
+| `debug.offerVerifiedOnSessionEnd` | boolean | `true` |
 | `markStaleOnEdit` | boolean | `true` |
 | `storageFile` | string | `.vscode/faultline.json` |
 
@@ -196,14 +211,18 @@ faultline/
 │  │  ├─ src/anchor.ts
 │  │  ├─ src/format.ts        # leer/escribir/validar faultline.json
 │  │  ├─ src/export.ts
+│  │  ├─ src/filter.ts        # filtros del panel (v0.2)
+│  │  ├─ src/visits.ts        # líneas donde paró el depurador (v0.2)
 │  │  └─ test/
 │  ├─ vscode/          # Extensión de VS Code (v0.1)
 │  │  ├─ src/extension.ts     # activate(): conecta todo
 │  │  ├─ src/store.ts         # MarkStore: memoria + persistencia + eventos
 │  │  ├─ src/tracker.ts       # anclaje en vivo y reubicación al abrir
 │  │  ├─ src/decorations.ts   # gutter, subrayados, ruler, hover, diagnostics
-│  │  ├─ src/tree.ts          # panel lateral
-│  │  ├─ src/commands.ts
+│  │  ├─ src/tree.ts          # panel lateral y filtros
+│  │  ├─ src/commands.ts      # incluye breakpoint ↔ marca
+│  │  ├─ src/debug.ts         # integración con el depurador (v0.2)
+│  │  ├─ src/lineMarks.ts     # marcar líneas completas
 │  │  └─ package.json         # contribuciones: comandos, menús, vistas, ajustes
 │  ├─ lsp/             # faultline-lsp (v0.3), Node + vscode-languageserver, publicado en npm
 │  └─ zed/             # Extensión de Zed (v0.3), Rust → WASM, arranca faultline-lsp

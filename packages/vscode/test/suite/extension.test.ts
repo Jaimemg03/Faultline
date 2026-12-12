@@ -5,6 +5,8 @@ import * as vscode from 'vscode';
 interface Api {
   marks(): Mark[];
   flush(): Promise<void>;
+  visibleInPanel(): Mark[];
+  setFilter(filter: { levels?: string[]; file?: string; staleOnly?: boolean }): void;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -109,6 +111,7 @@ export const tests: [string, () => Promise<void>][] = [
     'marks the same line again and removes the old mark by id',
     async () => {
       const id = only().id;
+      editor = await vscode.window.showTextDocument(fileUri());
       editor.selection = new vscode.Selection(4, 4, 4, 4);
       await vscode.commands.executeCommand('faultline.markVerified');
       assert.equal(api.marks().length, 2);
@@ -148,6 +151,73 @@ export const tests: [string, () => Promise<void>][] = [
         assert.match(b.key, /^ctrl\+shift\+m \S+$/);
         assert.match(b.mac, /^cmd\+shift\+m \S+$/);
       }
+    },
+  ],
+  [
+    'toggles a breakpoint on the first line of a mark',
+    async () => {
+      const mark = only();
+      const at = () =>
+        vscode.debug.breakpoints.filter(
+          (b) =>
+            b instanceof vscode.SourceBreakpoint &&
+            b.location.uri.toString() === fileUri().toString() &&
+            b.location.range.start.line === mark.span.start.line,
+        );
+      await vscode.commands.executeCommand('faultline.toggleBreakpoint', mark.id);
+      assert.equal(at().length, 1);
+      await vscode.commands.executeCommand('faultline.toggleBreakpoint', mark.id);
+      assert.equal(at().length, 0);
+    },
+  ],
+  [
+    'filters the panel by level, file and changed state',
+    async () => {
+      assert.equal(api.visibleInPanel().length, 1);
+      api.setFilter({ levels: ['danger'] });
+      assert.equal(api.visibleInPanel().length, 0);
+      api.setFilter({ levels: ['verified'], file: fileUri().toString() });
+      assert.equal(api.visibleInPanel().length, 1);
+      api.setFilter({ staleOnly: true });
+      assert.equal(api.visibleInPanel().length, 0);
+      await vscode.commands.executeCommand('faultline.clearFilter');
+      assert.equal(api.visibleInPanel().length, 1);
+    },
+  ],
+  [
+    'ignores its own writes to the marks file',
+    async () => {
+      const id = only().id;
+      editor = await vscode.window.showTextDocument(fileUri());
+      editor.selection = new vscode.Selection(0, 0, 0, 0);
+      await vscode.commands.executeCommand('faultline.markNote');
+      await api.flush();
+      await sleep(400);
+      assert.equal(api.marks().length, 2);
+      const note = api.marks().find((m) => m.id !== id);
+      assert.ok(note);
+      await vscode.commands.executeCommand('faultline.removeById', note.id);
+      assert.equal(only().id, id);
+    },
+  ],
+  [
+    'reloads marks when the file is changed by git or another editor',
+    async () => {
+      await api.flush();
+      const saved = JSON.parse(
+        new TextDecoder().decode(await vscode.workspace.fs.readFile(storeUri())),
+      ) as { version: 1; marks: Mark[] };
+      saved.marks[0]!.note = 'from another editor';
+      await vscode.workspace.fs.writeFile(
+        storeUri(),
+        new TextEncoder().encode(JSON.stringify(saved, null, 2) + '\n'),
+      );
+      await waitFor(() => only().note === 'from another editor');
+      await vscode.workspace.fs.writeFile(
+        storeUri(),
+        new TextEncoder().encode(JSON.stringify({ version: 1, marks: [] }) + '\n'),
+      );
+      await waitFor(() => api.marks().length === 0);
     },
   ],
 ];

@@ -7,12 +7,17 @@ type BucketKey = string;
 const GLOBAL: BucketKey = '<global>';
 const GLOBAL_STATE_KEY = 'faultline.looseMarks';
 const SAVE_DELAY_MS = 400;
+const RELOAD_DELAY_MS = 100;
 
 export type MarkPatch = Partial<Omit<Mark, 'id' | 'file' | 'createdAt'>>;
 
 export interface StoreChangeEvent {
-  /** Set when the tracker produced the change, so it does not rebuild its own cache. */
-  source?: 'tracker';
+  /**
+   * `tracker`: the tracker produced the change, so it does not rebuild its own cache.
+   * `external`: the marks file changed on disk (git, another editor), so open documents
+   * must be re-anchored.
+   */
+  source?: 'tracker' | 'external';
 }
 
 interface Entry {
@@ -27,6 +32,10 @@ export class MarkStore implements vscode.Disposable {
   /** Folders whose storage file exists (or that ever had marks); empty files are never created elsewhere. */
   private readonly hasFile = new Set<BucketKey>();
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Content last read from or written to each folder's file, to ignore our own writes. */
+  private readonly lastText = new Map<BucketKey, string>();
+  private readonly watchers = new Map<BucketKey, vscode.Disposable>();
+  private readonly reloadTimers = new Map<BucketKey, ReturnType<typeof setTimeout>>();
   private readonly emitter = new vscode.EventEmitter<StoreChangeEvent>();
   private readonly disposables: vscode.Disposable[] = [this.emitter];
 
@@ -39,8 +48,21 @@ export class MarkStore implements vscode.Disposable {
     this.disposables.push(
       vscode.workspace.onDidChangeWorkspaceFolders(async (e) => {
         for (const folder of e.removed) this.dropBucket(folder.uri.toString());
-        for (const folder of e.added) await this.loadFolder(folder);
+        for (const folder of e.added) {
+          await this.loadFolder(folder);
+          this.watch(folder);
+        }
         this.emitter.fire({});
+      }),
+      vscode.workspace.onDidChangeConfiguration(async (e) => {
+        if (!e.affectsConfiguration('faultline.storageFile')) return;
+        await this.flush();
+        for (const folder of vscode.workspace.workspaceFolders ?? []) {
+          this.dropBucket(folder.uri.toString());
+          await this.loadFolder(folder);
+          this.watch(folder);
+        }
+        this.emitter.fire({ source: 'external' });
       }),
     );
   }
@@ -48,7 +70,10 @@ export class MarkStore implements vscode.Disposable {
   async load(): Promise<void> {
     const loose = this.context.globalState.get<string>(GLOBAL_STATE_KEY);
     if (loose) this.ingest(GLOBAL, loose, 'global state');
-    for (const folder of vscode.workspace.workspaceFolders ?? []) await this.loadFolder(folder);
+    for (const folder of vscode.workspace.workspaceFolders ?? []) {
+      await this.loadFolder(folder);
+      this.watch(folder);
+    }
     this.emitter.fire({});
   }
 
@@ -59,15 +84,75 @@ export class MarkStore implements vscode.Disposable {
     return vscode.Uri.joinPath(folder.uri, ...rel.split(/[\\/]+/).filter(Boolean));
   }
 
+  private async readStorage(folder: vscode.WorkspaceFolder): Promise<string | undefined> {
+    try {
+      return new TextDecoder().decode(await vscode.workspace.fs.readFile(this.storageUri(folder)));
+    } catch {
+      return undefined; // No marks file (yet) for this folder.
+    }
+  }
+
   private async loadFolder(folder: vscode.WorkspaceFolder): Promise<void> {
     const key = folder.uri.toString();
-    try {
-      const bytes = await vscode.workspace.fs.readFile(this.storageUri(folder));
-      this.hasFile.add(key);
-      this.ingest(key, new TextDecoder().decode(bytes), this.storageUri(folder).fsPath);
-    } catch {
-      // No marks file yet for this folder.
+    const text = await this.readStorage(folder);
+    if (text === undefined) return;
+    this.hasFile.add(key);
+    this.lastText.set(key, text);
+    this.ingest(key, text, this.storageUri(folder).fsPath);
+  }
+
+  /** Watches the folder's marks file to pick up changes made by git or another editor. */
+  private watch(folder: vscode.WorkspaceFolder): void {
+    const key = folder.uri.toString();
+    this.watchers.get(key)?.dispose();
+    const rel = path.posix.relative(folder.uri.path, this.storageUri(folder).path);
+    const watcher = vscode.workspace.createFileSystemWatcher(
+      new vscode.RelativePattern(folder, rel),
+    );
+    const schedule = () => {
+      const pending = this.reloadTimers.get(key);
+      if (pending) clearTimeout(pending);
+      this.reloadTimers.set(
+        key,
+        setTimeout(() => {
+          this.reloadTimers.delete(key);
+          void this.reloadFolder(folder);
+        }, RELOAD_DELAY_MS),
+      );
+    };
+    this.watchers.set(
+      key,
+      vscode.Disposable.from(
+        watcher,
+        watcher.onDidChange(schedule),
+        watcher.onDidCreate(schedule),
+        watcher.onDidDelete(schedule),
+      ),
+    );
+  }
+
+  /** Re-reads a folder's marks file after an outside change; the file on disk wins. */
+  async reloadFolder(folder: vscode.WorkspaceFolder): Promise<void> {
+    const key = folder.uri.toString();
+    const text = await this.readStorage(folder);
+    if (text === this.lastText.get(key)) return; // Our own write, or nothing new.
+    if (this.dirty.has(key)) {
+      this.log.warn(
+        `${this.storageUri(folder).fsPath} changed on disk; unsaved mark changes dropped.`,
+      );
     }
+    for (const [id, entry] of this.entries) if (entry.bucket === key) this.entries.delete(id);
+    this.dirty.delete(key);
+    if (text === undefined) {
+      this.hasFile.delete(key);
+      this.lastText.delete(key);
+    } else {
+      this.hasFile.add(key);
+      this.lastText.set(key, text);
+      this.ingest(key, text, this.storageUri(folder).fsPath);
+    }
+    this.log.info(`Reloaded marks from ${this.storageUri(folder).fsPath}`);
+    this.emitter.fire({ source: 'external' });
   }
 
   private ingest(bucket: BucketKey, json: string, source: string): void {
@@ -80,6 +165,9 @@ export class MarkStore implements vscode.Disposable {
     for (const [id, entry] of this.entries) if (entry.bucket === bucket) this.entries.delete(id);
     this.hasFile.delete(bucket);
     this.dirty.delete(bucket);
+    this.lastText.delete(bucket);
+    this.watchers.get(bucket)?.dispose();
+    this.watchers.delete(bucket);
   }
 
   // ---- Queries -------------------------------------------------------------------------------
@@ -216,6 +304,8 @@ export class MarkStore implements vscode.Disposable {
         const content = marks.length
           ? serializeMarksFile(marks)
           : serializeMarksFile(emptyMarksFile().marks);
+        // Remember it before writing, so the watcher event for this write is ignored.
+        this.lastText.set(bucket, content);
         await vscode.workspace.fs.writeFile(target, new TextEncoder().encode(content));
         this.hasFile.add(bucket);
       } catch (err) {
@@ -227,5 +317,7 @@ export class MarkStore implements vscode.Disposable {
 
   dispose(): void {
     for (const d of this.disposables) d.dispose();
+    for (const w of this.watchers.values()) w.dispose();
+    for (const t of this.reloadTimers.values()) clearTimeout(t);
   }
 }

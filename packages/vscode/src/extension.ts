@@ -1,10 +1,11 @@
-import type { Mark } from '@faultline/core';
+import type { Mark, MarkFilter } from '@faultline/core';
 import * as vscode from 'vscode';
 import { Commands } from './commands';
 import { Decorator, IconCache } from './decorations';
 import { MarkStore } from './store';
 import { Tracker } from './tracker';
-import { TreeProvider } from './tree';
+import { DebugIntegration } from './debug';
+import { registerFilterCommands, TreeProvider } from './tree';
 
 let store: MarkStore | undefined;
 
@@ -12,6 +13,9 @@ let store: MarkStore | undefined;
 export interface FaultlineApi {
   marks(): Mark[];
   flush(): Promise<void>;
+  /** Marks shown in the side panel with the current filter. */
+  visibleInPanel(): Mark[];
+  setFilter(filter: MarkFilter): void;
 }
 
 export async function activate(context: vscode.ExtensionContext): Promise<FaultlineApi> {
@@ -22,18 +26,29 @@ export async function activate(context: vscode.ExtensionContext): Promise<Faultl
   const icons = new IconCache(vscode.Uri.joinPath(context.globalStorageUri, 'icons'));
   const decorator = new Decorator(store, icons);
   const tracker = new Tracker(store);
-  const tree = new TreeProvider(store, icons);
-  context.subscriptions.push(store, decorator, tracker, tree);
+  const tree = new TreeProvider(store, icons, context.workspaceState);
+  const debug = new DebugIntegration(store);
+  context.subscriptions.push(store, decorator, tracker, tree, debug);
 
   await store.load();
   tracker.start();
   await decorator.init();
 
-  context.subscriptions.push(vscode.window.registerTreeDataProvider('faultline.marks', tree));
-  new Commands(store, decorator).register(context);
+  const view = vscode.window.createTreeView('faultline.marks', { treeDataProvider: tree });
+  context.subscriptions.push(view);
+  tree.attach(view);
+  const commands = new Commands(store, decorator);
+  commands.register(context);
+  debug.register(context);
+  registerFilterCommands(context, tree);
 
   const s = store;
-  return { marks: () => s.all(), flush: () => s.flush() };
+  return {
+    marks: () => s.all(),
+    flush: () => s.flush(),
+    visibleInPanel: () => tree.visible(),
+    setFilter: (filter) => tree.setFilter(filter),
+  };
 }
 
 export async function deactivate(): Promise<void> {
