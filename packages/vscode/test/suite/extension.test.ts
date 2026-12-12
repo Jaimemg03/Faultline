@@ -127,4 +127,27 @@ export const tests: [string, () => Promise<void>][] = [
       assert.match(doc.getText(), /src\/charge\.ts:5/);
     },
   ],
+  [
+    'draws marks as gutter dots only by default',
+    async () => {
+      const config = vscode.workspace.getConfiguration('faultline');
+      assert.equal(config.get('markStyle'), 'gutter');
+      assert.equal(config.inspect('showGutterIcons')?.defaultValue, undefined);
+    },
+  ],
+  [
+    'binds every shortcut under the Ctrl+Shift+M chord',
+    async () => {
+      const ext = vscode.extensions.getExtension('jaimemg03.faultline');
+      assert.ok(ext);
+      const bindings = (
+        ext.packageJSON as { contributes: { keybindings: { key: string; mac: string }[] } }
+      ).contributes.keybindings;
+      assert.equal(bindings.length, 7);
+      for (const b of bindings) {
+        assert.match(b.key, /^ctrl\+shift\+m \S+$/);
+        assert.match(b.mac, /^cmd\+shift\+m \S+$/);
+      }
+    },
+  ],
 ];

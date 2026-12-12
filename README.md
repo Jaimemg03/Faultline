@@ -12,14 +12,16 @@ Underline code ranges by severity while you debug. Marks never touch your source
 
 ## Features (v0.1, VS Code)
 
-- Mark the selection (or the current line, without indentation) with `Ctrl+Alt+M 1–4` (`Cmd+Alt+M` on Mac). One mark per cursor.
+- Mark the selection (or the current line, without indentation) with `Ctrl+Shift+M 1–4` (`Cmd+Shift+M` on Mac): press `Ctrl+Shift+M`, release, then the number. One mark per cursor.
 - Optional note per mark (**Faultline: Mark with Note…**).
-- Configurable underline (`wavy`, `solid`, `dashed`, `dotted`, `double`), optional background, gutter dot and overview ruler.
+- Choose how marks look with `faultline.markStyle`: `gutter` (coloured dot in the gutter, default), `underline` or `both`. Underline style (`wavy`, `solid`, `dashed`, `dotted`, `double`), optional background tint and overview ruler mark.
 - Hover with level, note, date and **Remove** / **Still valid** actions.
 - Live anchoring: marks move, grow and shrink as you edit. Editing the marked text turns the mark grey (**⟲ changed**) until you confirm it.
 - Files changed outside the editor (git pull, branch switch) are re-anchored by text when opened.
 - **Faultline** panel in the Run & Debug view, grouped by level.
-- Next / previous mark (`Ctrl+Alt+M ↓ / ↑`), clear file or all, hide/show, export to Markdown, optional Problems panel.
+- Next / previous mark (`Ctrl+Shift+M ↓ / ↑`), clear file or all, hide/show, export to Markdown, optional Problems panel.
+
+> **Note:** `Ctrl+Shift+M` is VS Code's default shortcut for the Problems panel. While the editor has focus, Faultline uses it as a chord prefix, so open Problems from the menu (**View → Problems**) or rebind either command in **Keyboard Shortcuts**.
 
 Marks are stored in `.vscode/faultline.json` in each workspace folder (configurable with `faultline.storageFile`). Commit it to share marks with your team, or add it to `.gitignore` to keep them personal. No telemetry, no network calls.
 
