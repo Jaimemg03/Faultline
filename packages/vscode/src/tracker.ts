@@ -20,7 +20,12 @@ export class Tracker implements vscode.Disposable {
   constructor(private readonly store: MarkStore) {
     this.disposables.push(
       store.onDidChange((e) => {
-        if (e.source !== 'tracker') this.rebuildAll();
+        if (e.source === 'tracker') return;
+        this.rebuildAll();
+        // Marks reloaded from disk may not match the open buffers: re-anchor them by text.
+        if (e.source === 'external') {
+          for (const doc of vscode.workspace.textDocuments) this.relocateDocument(doc);
+        }
       }),
       vscode.workspace.onDidOpenTextDocument((doc) => this.relocateDocument(doc)),
       vscode.workspace.onDidCloseTextDocument((doc) => this.cache.delete(doc.uri.toString())),

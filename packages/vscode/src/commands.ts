@@ -11,6 +11,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import * as vscode from 'vscode';
 import { toRange, type Decorator } from './decorations';
+import { lineIsMarked, markLines, shortLocation } from './lineMarks';
 import type { MarkStore } from './store';
 import type { Node } from './tree';
 
@@ -18,6 +19,12 @@ const UNSUPPORTED_SCHEMES = new Set(['output', 'debug', 'vscode-settings', 'git'
 
 /** Argument passed by the hover (`[id]`) or the panel (tree node). */
 type MarkArg = string | Node | undefined;
+
+/** Argument of commands in the `editor/lineNumber/context` menu (one-based line). */
+interface LineNumberArg {
+  lineNumber: number;
+  uri: vscode.Uri;
+}
 
 function idFromArg(arg: MarkArg): string | undefined {
   if (typeof arg === 'string') return arg;
@@ -53,6 +60,9 @@ export class Commands {
     reg('faultline.toggleVisibility', () => this.decorator.setVisible(!this.decorator.isVisible));
     reg('faultline.exportMarkdown', () => this.exportMarkdown());
     reg('faultline.reveal', (arg: MarkArg) => this.reveal(arg));
+    reg('faultline.toggleBreakpoint', (arg: MarkArg) => this.toggleBreakpoint(arg));
+    reg('faultline.markBreakpoints', () => this.markBreakpoints());
+    reg('faultline.markLine', (arg?: LineNumberArg) => this.markLine(arg));
   }
 
   // ---- Marking -------------------------------------------------------------------------------
@@ -206,6 +216,86 @@ export class Commands {
     const validated = editor.document.validateRange(range);
     editor.selection = new vscode.Selection(validated.start, validated.start);
     editor.revealRange(validated, vscode.TextEditorRevealType.InCenterIfOutsideViewport);
+  }
+
+  // ---- Breakpoints (spec §3.2) --------------------------------------------------------------
+
+  private breakpointsAt(uri: vscode.Uri, line: number): vscode.SourceBreakpoint[] {
+    return vscode.debug.breakpoints.filter(
+      (b): b is vscode.SourceBreakpoint =>
+        b instanceof vscode.SourceBreakpoint &&
+        b.location.uri.toString() === uri.toString() &&
+        b.location.range.start.line === line,
+    );
+  }
+
+  /** Adds a breakpoint on the first line of a mark, or removes the ones already there. */
+  async toggleBreakpoint(arg: MarkArg): Promise<'added' | 'removed' | undefined> {
+    const mark = this.resolve(arg);
+    if (!mark) return undefined;
+    const uri = this.store.uriOf(mark);
+    const line = mark.span.start.line;
+    const existing = this.breakpointsAt(uri, line);
+    if (existing.length > 0) {
+      vscode.debug.removeBreakpoints(existing);
+      return 'removed';
+    }
+    vscode.debug.addBreakpoints([
+      new vscode.SourceBreakpoint(new vscode.Location(uri, new vscode.Position(line, 0))),
+    ]);
+    return 'added';
+  }
+
+  /** Creates marks from breakpoints whose line has no mark yet. */
+  private async markBreakpoints(): Promise<void> {
+    const candidates = vscode.debug.breakpoints
+      .filter((b): b is vscode.SourceBreakpoint => b instanceof vscode.SourceBreakpoint)
+      .map((b) => ({ uri: b.location.uri, line: b.location.range.start.line }))
+      .filter(
+        (c, i, all) =>
+          all.findIndex((o) => o.uri.toString() === c.uri.toString() && o.line === c.line) === i &&
+          !lineIsMarked(this.store, c.uri, c.line),
+      );
+    if (candidates.length === 0) {
+      void vscode.window.showInformationMessage('Faultline: no breakpoints on unmarked lines.');
+      return;
+    }
+    const items = candidates.map((c) => ({
+      label: shortLocation(c.uri, c.line),
+      detail: vscode.workspace.asRelativePath(c.uri),
+      picked: true,
+      c,
+    }));
+    const picked = await vscode.window.showQuickPick(items, {
+      canPickMany: true,
+      placeHolder: 'Faultline: breakpoints to mark',
+    });
+    if (!picked || picked.length === 0) return;
+    const level = await this.pickLevel('Faultline: level for the new marks');
+    if (!level) return;
+    const byUri = new Map<string, { uri: vscode.Uri; lines: number[] }>();
+    for (const { c } of picked) {
+      const group = byUri.get(c.uri.toString()) ?? { uri: c.uri, lines: [] };
+      group.lines.push(c.line);
+      byUri.set(c.uri.toString(), group);
+    }
+    if (!this.decorator.isVisible) this.decorator.setVisible(true);
+    for (const g of byUri.values()) await markLines(this.store, g.uri, g.lines, level);
+  }
+
+  /** From the line-number (gutter) context menu, e.g. on a breakpoint. */
+  private async markLine(arg?: LineNumberArg): Promise<void> {
+    const editor = vscode.window.activeTextEditor;
+    const uri = arg?.uri ?? editor?.document.uri;
+    const line = arg ? arg.lineNumber - 1 : editor?.selection.active.line;
+    if (!uri || line === undefined) return;
+    const level = await this.pickLevel(`Faultline: mark ${shortLocation(uri, line)}`);
+    if (!level) return;
+    if (!this.decorator.isVisible) this.decorator.setVisible(true);
+    const added = await markLines(this.store, uri, [line], level);
+    if (added.length === 0) {
+      void vscode.window.showInformationMessage('Faultline: nothing to mark on an empty line.');
+    }
   }
 
   // ---- Navigation ----------------------------------------------------------------------------

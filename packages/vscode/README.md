@@ -21,6 +21,15 @@ Underline code ranges by severity while you debug. Marks never touch your source
 - **Faultline** panel in the Run & Debug view, grouped by level.
 - Next / previous mark (`Ctrl+Shift+M ↓ / ↑`), clear file or all, hide/show, export to Markdown, optional Problems panel.
 
+## Debugger integration (v0.2)
+
+- Stopped on an **exception**? Faultline offers to mark that line as Danger, with the exception message as note (`faultline.debug.offerDangerOnException`).
+- **Faultline: Mark Stopped Line as Verified** while paused marks the current line green.
+- When a debug session ends **without exceptions**, Faultline offers to mark the lines it stopped on as Verified; you pick which ones (`faultline.debug.offerVerifiedOnSessionEnd`, or **Don't Ask Again**).
+- **Toggle Breakpoint at Mark** from the editor menu or the panel, and create marks from breakpoints with **Mark Breakpoints…** (panel menu) or **Faultline: Mark This Line…** in the line-number context menu.
+- The marks file is watched: changes from `git pull`, a branch switch or another editor reload instantly.
+- Panel filters (funnel icon): by level, by file, only changed marks. The active filter shows next to the panel title.
+
 > **Note:** `Ctrl+Shift+M` is VS Code's default shortcut for the Problems panel. While the editor has focus, Faultline uses it as a chord prefix, so open Problems from the menu (**View → Problems**) or rebind either command in **Keyboard Shortcuts**.
 
 Marks are stored in `.vscode/faultline.json` in each workspace folder (configurable with `faultline.storageFile`). Commit it to share marks with your team, or add it to `.gitignore` to keep them personal. No telemetry, no network calls.

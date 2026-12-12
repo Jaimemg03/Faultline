@@ -144,6 +144,54 @@
         "title": "Confirm Mark (still valid)",
         "category": "Faultline",
         "icon": "$(check)"
+      },
+      {
+        "command": "faultline.toggleBreakpoint",
+        "title": "Toggle Breakpoint at Mark",
+        "category": "Faultline",
+        "icon": "$(debug-breakpoint)"
+      },
+      {
+        "command": "faultline.markBreakpoints",
+        "title": "Mark Breakpoints…",
+        "category": "Faultline",
+        "icon": "$(debug-breakpoint-log)"
+      },
+      {
+        "command": "faultline.markLine",
+        "title": "Faultline: Mark This Line…"
+      },
+      {
+        "command": "faultline.markStoppedLineVerified",
+        "title": "Mark Stopped Line as Verified",
+        "category": "Faultline",
+        "icon": "$(pass)"
+      },
+      {
+        "command": "faultline.filterByLevel",
+        "title": "Filter by Level…",
+        "category": "Faultline"
+      },
+      {
+        "command": "faultline.filterByFile",
+        "title": "Filter by File…",
+        "category": "Faultline"
+      },
+      {
+        "command": "faultline.showOnlyChanged",
+        "title": "Show Only Changed Marks",
+        "category": "Faultline"
+      },
+      {
+        "command": "faultline.showAllStates",
+        "title": "✓ Show Only Changed Marks",
+        "category": "Faultline"
+      },
+      {
+        "command": "faultline.clearFilter",
+        "title": "Clear Filter",
+        "category": "Faultline",
+        "icon": "$(filter-filled)"
       }
     ],
     "keybindings": [
@@ -194,6 +242,11 @@
       {
         "id": "faultline.editorContext",
         "label": "Faultline"
+      },
+      {
+        "id": "faultline.filterMenu",
+        "label": "Filter",
+        "icon": "$(filter)"
       }
     ],
     "menus": {
@@ -239,6 +292,15 @@
         {
           "command": "faultline.confirm",
           "group": "2_edit@4"
+        },
+        {
+          "command": "faultline.toggleBreakpoint",
+          "group": "3_debug@1"
+        },
+        {
+          "command": "faultline.markStoppedLineVerified",
+          "group": "3_debug@2",
+          "when": "inDebugMode && debugState == 'stopped'"
         }
       ],
       "commandPalette": [
@@ -253,9 +315,39 @@
         {
           "command": "faultline.confirmById",
           "when": "false"
+        },
+        {
+          "command": "faultline.markLine",
+          "when": "false"
+        },
+        {
+          "command": "faultline.markStoppedLineVerified",
+          "when": "inDebugMode && debugState == 'stopped'"
+        },
+        {
+          "command": "faultline.showOnlyChanged",
+          "when": "!faultline.staleOnly"
+        },
+        {
+          "command": "faultline.showAllStates",
+          "when": "faultline.staleOnly"
+        },
+        {
+          "command": "faultline.clearFilter",
+          "when": "faultline.filterActive"
         }
       ],
       "view/title": [
+        {
+          "submenu": "faultline.filterMenu",
+          "when": "view == faultline.marks",
+          "group": "navigation@0"
+        },
+        {
+          "command": "faultline.clearFilter",
+          "when": "view == faultline.marks && faultline.filterActive",
+          "group": "navigation@0"
+        },
         {
           "command": "faultline.toggleVisibility",
           "when": "view == faultline.marks",
@@ -270,6 +362,11 @@
           "command": "faultline.clearAll",
           "when": "view == faultline.marks",
           "group": "navigation@3"
+        },
+        {
+          "command": "faultline.markBreakpoints",
+          "when": "view == faultline.marks",
+          "group": "2_debug@1"
         }
       ],
       "view/item/context": [
@@ -292,6 +389,42 @@
           "command": "faultline.removeById",
           "when": "view == faultline.marks && viewItem =~ /^faultline\\.mark/",
           "group": "inline@4"
+        },
+        {
+          "command": "faultline.toggleBreakpoint",
+          "when": "view == faultline.marks && viewItem =~ /^faultline\\.mark/",
+          "group": "2_debug@1"
+        }
+      ],
+      "editor/lineNumber/context": [
+        {
+          "command": "faultline.markLine",
+          "group": "faultline@1"
+        }
+      ],
+      "faultline.filterMenu": [
+        {
+          "command": "faultline.filterByLevel",
+          "group": "1_filter@1"
+        },
+        {
+          "command": "faultline.filterByFile",
+          "group": "1_filter@2"
+        },
+        {
+          "command": "faultline.showOnlyChanged",
+          "group": "1_filter@3",
+          "when": "!faultline.staleOnly"
+        },
+        {
+          "command": "faultline.showAllStates",
+          "group": "1_filter@3",
+          "when": "faultline.staleOnly"
+        },
+        {
+          "command": "faultline.clearFilter",
+          "group": "2_clear@1",
+          "when": "faultline.filterActive"
         }
       ]
     },
@@ -384,6 +517,16 @@
           "type": "string",
           "default": ".vscode/faultline.json",
           "description": "Path of the marks file, relative to each workspace folder."
+        },
+        "faultline.debug.offerDangerOnException": {
+          "type": "boolean",
+          "default": true,
+          "description": "When the debugger stops on an exception, offer to mark the line as Danger."
+        },
+        "faultline.debug.offerVerifiedOnSessionEnd": {
+          "type": "boolean",
+          "default": true,
+          "description": "When a debug session ends without exceptions, offer to mark the lines it stopped on as Verified (you pick which)."
         }
       }
     }
