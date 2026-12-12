@@ -42,7 +42,7 @@ function parseSpan(value: unknown): Span | undefined {
 /** Validates one mark. Returns the normalised mark or an error message. */
 export function validateMark(value: unknown): Mark | string {
   if (!isRecord(value)) return 'mark is not an object';
-  const { id, file, level, text, note, stale, createdAt, updatedAt } = value;
+  const { id, file, level, text, note, author, source, stale, createdAt, updatedAt } = value;
   if (typeof id !== 'string' || id.length === 0) return 'missing "id"';
   if (typeof file !== 'string' || file.length === 0) return `mark ${id}: missing "file"`;
   if (!isLevel(level)) return `mark ${id}: invalid "level"`;
@@ -50,6 +50,8 @@ export function validateMark(value: unknown): Mark | string {
   if (!span) return `mark ${id}: invalid "span"`;
   if (typeof text !== 'string') return `mark ${id}: missing "text"`;
   if (note !== undefined && typeof note !== 'string') return `mark ${id}: invalid "note"`;
+  if (author !== undefined && typeof author !== 'string') return `mark ${id}: invalid "author"`;
+  if (source !== undefined && typeof source !== 'string') return `mark ${id}: invalid "source"`;
   const now = new Date(0).toISOString();
   const mark: Mark = {
     id,
@@ -62,6 +64,8 @@ export function validateMark(value: unknown): Mark | string {
     updatedAt: typeof updatedAt === 'string' ? updatedAt : now,
   };
   if (typeof note === 'string' && note.length > 0) mark.note = note;
+  if (typeof author === 'string' && author.length > 0) mark.author = author;
+  if (typeof source === 'string' && source.length > 0) mark.source = source;
   return mark;
 }
 
@@ -119,6 +123,8 @@ export function serializeMarksFile(marks: readonly Mark[]): string {
       text: m.text,
     };
     if (m.note) out.note = m.note;
+    if (m.author) out.author = m.author;
+    if (m.source) out.source = m.source;
     out.stale = m.stale;
     out.createdAt = m.createdAt;
     out.updatedAt = m.updatedAt;
