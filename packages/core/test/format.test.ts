@@ -25,6 +25,22 @@ describe('format', () => {
     assert.ok(json.endsWith('\n'));
   });
 
+  it('keeps optional author and source, and omits them when absent', () => {
+    const agentMark: Mark = {
+      ...base,
+      id: 'g1',
+      author: 'agent:claude-code',
+      source: 'agent-edit',
+    };
+    const json = serializeMarksFile([agentMark, base]);
+    const { file, errors } = parseMarksFile(json);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(file.marks, [base, agentMark]);
+    assert.equal(json.match(/"author"/g)?.length, 1);
+    assert.match(validateMark({ ...base, author: 3 }) as string, /author/);
+    assert.match(validateMark({ ...base, source: {} }) as string, /source/);
+  });
+
   it('rejects invalid JSON and unknown versions without throwing', () => {
     assert.equal(parseMarksFile('{').errors.length, 1);
     assert.match(parseMarksFile('{"version":2,"marks":[]}').errors[0] ?? '', /version/);

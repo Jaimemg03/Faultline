@@ -77,19 +77,34 @@ Al depurar, el desarrollador va identificando zonas: "esto rompe", "esto huele m
 - Los comandos (marcar, quitar, cambiar nivel, confirmar) se exponen como **code actions**.
 - Mismo fichero de persistencia que en VS Code, así las marcas se comparten entre los dos editores.
 - Extensión de Zed en Rust compilado a WASM que arranca el servidor LSP.
+- Servidor MCP local `faultline-mcp` (ver §3.4) en el mismo paquete npm; la extensión de Zed lo declara también como *context server*, así el agente de Zed lee las marcas aunque Zed no pinte colores propios.
 
-### 3.4 v1.0 — Publicación
+### 3.4 v0.4 — Agents (IA agéntica, todo en local)
 
-- Publicación en VS Code Marketplace, Open VSX y el registro de extensiones de Zed.
+Faultline como **memoria de depuración compartida entre humano y agente**. Faultline no llama a ningún modelo ni a la red: es el agente del propio usuario (Claude Code, Copilot agent mode, Cursor, agente de Zed) quien lee y escribe marcas, siempre a través de `core`.
+
+- **`faultline-mcp`**: servidor MCP local por stdio sobre `packages/core` (se adelanta en v0.3, junto a `faultline-lsp`). Herramientas: `list_marks` (filtros por nivel, fichero, stale, autor), `get_mark`, `add_mark`, `update_mark`, `confirm_mark`. Recurso `faultline://marks`. La extensión de VS Code lo registra sola.
+- **Language Model Tools** de VS Code con las mismas herramientas (Copilot agent mode y `#faultline` en el chat).
+- **Revisión de lo que edita el agente**: cada rango que el agente modifica se marca `suspect` con `author: "agent:<nombre>"` y `source: "agent-edit"`. Fuente: hook `PostToolUse` o `git diff` al terminar. El humano lo recorre con la navegación y lo pasa a `verified` o `danger`.
+- **Guardia de zonas `verified`**: hook `PreToolUse` y regla en la skill. Por defecto avisa; con `faultline.agents.guard: "block"` bloquea la edición.
+- **Tripwire de vuelta al agente**: si una marca `verified` pasa a *stale* por una edición del agente, el hook `Stop` se lo devuelve al agente ("cambiaste código verificado en `fichero:línea`: justifica o revierte"). Cierra el ciclo sin intervención humana.
+- **Marcas propuestas**: el agente puede crear marcas, que nacen con `status: "proposed"` y se pintan distinto (borde punteado + icono) hasta que el humano las acepta. El agente nunca borra marcas humanas sin confirmación.
+- **Libro de hipótesis**: al investigar un bug, el agente registra cada hipótesis como marca `suspect` con su razonamiento en la nota; las descartadas pasan a `verified`, la causa a `danger`. El razonamiento del agente queda visible en el editor y sobrevive entre sesiones.
+- **"Fix with agent"**: botón en hover y panel sobre una marca: arma un prompt (`fichero:rango`, nota, código, marcas vecinas) y abre el chat del editor o lo copia.
+- **Plugin "Faultline for agents"**: skill + MCP + hooks empaquetados para Claude Code y como agent plugin de VS Code.
+- Todo opt-in por workspace: `faultline.agents.enabled` (defecto `false`).
+
+### 3.5 v1.0 — Publicación
+
+- Publicación en VS Code Marketplace, Open VSX, el registro de extensiones de Zed, el registro oficial MCP y los marketplaces de plugins de agentes.
 - Icono, capturas y GIF de demo.
 - Telemetría: **ninguna**.
 
-### 3.5 Ideas futuras (no comprometidas)
+### 3.6 Ideas futuras (no comprometidas)
 
 - Anclaje con tree-sitter (función o bloque que contiene la marca) además del texto.
 - Marcas ligadas a un commit (`git blame`) para ver cuándo cambió una zona `danger`.
 - Exportar como issue de GitHub.
-- Sugerencias asistidas por IA ("¿por qué es peligrosa esta zona?").
 
 ---
 
@@ -153,6 +168,8 @@ Menú contextual del editor: submenú **Faultline** con marcar ×4, marcar con n
       "span": { "start": { "line": 41, "character": 4 }, "end": { "line": 47, "character": 5 } },
       "text": "if (amount > limit) { … }",
       "note": "Doble cobro cuando el retry coincide con el webhook",
+      "author": "human",
+      "source": "manual",
       "stale": false,
       "createdAt": "2026-12-10T23:30:00.000Z",
       "updatedAt": "2026-12-10T23:30:00.000Z"
@@ -161,7 +178,13 @@ Menú contextual del editor: submenú **Faultline** con marcar ×4, marcar con n
 }
 ```
 
-Este formato es **el contrato común** entre la extensión de VS Code y el servidor LSP.
+Campos opcionales (reservados en v0.1 para la integración con agentes, §3.4; si faltan, la marca es humana y manual):
+
+- `author`: `"human"` o `"agent:<nombre>"` (por ejemplo `"agent:claude-code"`).
+- `source`: origen de la marca, por ejemplo `"manual"`, `"debugger"`, `"agent-edit"`, `"mcp"`.
+- `status` (v0.4): `"proposed"` para marcas de agente aún no aceptadas por el humano.
+
+Este formato es **el contrato común** entre la extensión de VS Code, el servidor LSP y el servidor MCP.
 
 ---
 
@@ -205,7 +228,7 @@ faultline/
 │  │  ├─ src/tree.ts          # panel lateral
 │  │  ├─ src/commands.ts
 │  │  └─ package.json         # contribuciones: comandos, menús, vistas, ajustes
-│  ├─ lsp/             # faultline-lsp (v0.3), Node + vscode-languageserver, publicado en npm
+│  ├─ lsp/             # faultline-lsp + faultline-mcp (v0.3), Node, publicado en npm
 │  └─ zed/             # Extensión de Zed (v0.3), Rust → WASM, arranca faultline-lsp
 ├─ docs/
 ├─ .github/workflows/  # CI: lint, test, build; release con vsce/ovsx
@@ -252,7 +275,8 @@ faultline/
 |---|---|---|
 | 0.1 | MVP en VS Code (§3.1) | Marcar, persistir, seguir ediciones, *stale*, panel, export; tests de `core` en verde |
 | 0.2 | Depurador y watcher (§3.2) | Marcado desde excepción; recarga tras `git pull` |
-| 0.3 | LSP y Zed (§3.3) | Las mismas marcas visibles en ambos editores con un solo `faultline.json` |
+| 0.3 | LSP, MCP y Zed (§3.3) | Las mismas marcas visibles en ambos editores con un solo `faultline.json`; un agente lista y crea marcas por MCP |
+| 0.4 | Agents (§3.4) | Las ediciones del agente aparecen como `suspect`; la guardia avisa al tocar `verified`; todo en local y opt-in |
 | 1.0 | Publicación (§3.4) | Publicada en Marketplace, Open VSX y Zed, con demo |
 
 ### Primeros pasos
@@ -270,5 +294,5 @@ faultline/
 - Este documento es la especificación de referencia; si algo cambia, actualizarlo primero.
 - Mantener `packages/core` libre de dependencias de `vscode`.
 - Cada cambio en el anclaje lleva sus tests.
-- No añadir telemetría ni llamadas de red.
+- No añadir telemetría ni llamadas de red. La integración con IA tampoco llama a modelos: la hace el agente del usuario vía MCP, tools o hooks locales.
 - Respuestas breves y directas; código completo solo cuando se pida.
